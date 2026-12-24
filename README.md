@@ -1,11 +1,11 @@
 # Samantha’s Krillion
 
-Open [index.html](index.html) in a browser and choose **Play** for nine rounds about Samantha. **Try a practice round** opens a separate three-round demo. Completed birthday games on the same browser populate the score curve until a shared leaderboard is configured.
+Open [index.html](index.html) in a phone or desktop browser and choose **Play** for nine rounds about Samantha. On phones, the timed question keeps the answer field and submit button together and adapts to a smaller viewport when the on-screen keyboard is open. **Try a practice round** opens a separate three-round demo. Completed birthday games on the same browser populate the score curve until a shared leaderboard is configured.
 
 ## Party flow
 
 1. **Welcome.** Guests follow the same link or scan a QR code on the projector. The birthday octopus greets them. No account needed. The rules explain that a less obvious correct answer earns more.
-2. **One topic at a time.** Everyone gets the same nine prompts in the same order. Show the round, running score, one text field and a 25-second clock. Accept repeated incorrect guesses without restarting the clock. The first accepted answer locks in. A player may also pass. No speed bonus. Nine full timers take 3 minutes 45 seconds, plus reveals.
+2. **One topic at a time.** Everyone gets the same nine prompts in the same order. Show the round, running score, one text field and a 20-second clock. Accept repeated incorrect guesses without restarting the clock. The first accepted answer locks in. A player may also pass. No speed bonus. Nine full timers take 3 minutes, plus reveals.
 3. **Reveal.** Show the submitted answer, its icon, tier and points. A crown and confetti celebrate the top answer. Add a host-written memory where it won't give away later rounds. Let the player advance when ready.
 4. **Finish.** Show the total out of 900, rank, number of friends outscored, score distribution and personal recap. Share only points and tier squares. Keep other answers off the projector until everyone has finished.
 5. **Group reveal.** Show the top answer for each prompt and how many guests got it. Give Samantha the chance to tell the story behind it.
