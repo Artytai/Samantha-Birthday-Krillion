@@ -615,7 +615,7 @@ const birthdayEntries = [
   }
 ];
 const TIERS=[
-  {name:'Miss',points:0,icon:'miss',color:'#ffa79e',note:'Time ran out or the answer wasn’t on the list.'},
+  {name:'Miss',points:0,icon:'miss',color:'#ffa79e',note:'Time ran out before a correct guess, or the player skipped.'},
   {name:'Plankton',points:10,icon:'common',color:'#94e1ff',note:'She brings this up all the time.'},
   {name:'Too clever',points:15,icon:'trick',color:'#ffabbe',note:'The “secret” everyone thinks of.'},
   {name:'Schooler',points:30,icon:'fish',color:'#70ffcf',note:'Most friends would recognize it.'},
@@ -801,16 +801,16 @@ modal.onclick=e=>{
   if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)modal.close();
 };
 function help(){
-  popup('How to play',`<p class="copy">You have <b>25 seconds</b> to type one answer per round. A correct answer earns more if fewer friends would know it.</p>
+  popup('How to play',`<p class="copy">You have <b>25 seconds</b> per round. Keep guessing until you get an accepted answer or the timer expires. Rarer answers earn more points.</p>
     <p class="copy" style="margin-top:12px">${practice?'Open a practice menu for ideas.':'Everyone plays the same nine rounds. Samantha’s rankings are fixed before play.'}</p>
     <ul class="list">${TIERS.filter((t,i)=>practice || i!==2).reverse().map(t=>`<li>${art(t.icon)}<div><span style="color:${t.color}">${t.name}</span><small>${t.note}</small></div><span class="num">${t.points}</span></li>`).join('')}</ul>
-    <p class="copy">The graph updates as players finish. A tie gives both players the same rank.</p>
+    <p class="copy">The graph updates when games finish in this browser. A tie gives both players the same rank.</p>
     <button class="primary" id="got" style="margin-top:18px">Got it</button>`);
   $('got').onclick=()=>modal.close();
 }
 $('help').onclick=help;
 function topics(){
-  popup('Birthday topics',`<p class="copy">One guess per topic. Name the least obvious answer you remember.</p>
+  popup('Birthday topics',`<p class="copy">Name the least obvious answer you remember. Retry incorrect guesses while the clock is running.</p>
     <ol class="list">${birthdayRounds.map((topic,i)=>`<li><span class="num" style="margin:0">${String(i+1).padStart(2,'0')}</span><div>${topic.title}<small>${topic.prompt}</small></div></li>`).join('')}</ol>
     <p class="micro">9 rounds · 900 possible points</p>
     <button class="primary" id="got" style="margin-top:18px">Back to the party</button>`);
@@ -863,7 +863,10 @@ function round(){
   </section><button class="link pass" id="skip">Skip round</button>`);
   const input=$('answer'),btn=$('lock');
   function edited(){
-    btn.disabled=!normalize(input.value);btn.textContent='Lock in';$('suggest').hidden=true;
+    btn.disabled=!normalize(input.value);
+    btn.textContent='Lock in';
+    $('suggest').hidden=true;
+    input.removeAttribute('aria-invalid');
   }
   input.oninput=edited;
   document.querySelectorAll('.options button').forEach(button=>button.onclick=()=>{
@@ -879,7 +882,16 @@ function round(){
       $('suggest').textContent=`Did you mean “${found.suggest}”? Confirm or edit. The clock is running.`;
       $('suggest').hidden=false;input.value=found.suggest;btn.textContent='Confirm answer';return;
     }
-    resolve(found.choice,found.choice?r.choices[found.choice-1][0]:'No match');
+    if (!found.choice) {
+      $('suggest').textContent='That answer was not accepted. Try another before time runs out!';
+      $('suggest').hidden=false;
+      input.setAttribute('aria-invalid','true');
+      btn.textContent='Try again';
+      input.focus({preventScroll:true});
+      input.select();
+      return;
+    }
+    resolve(found.choice,r.choices[found.choice-1][0]);
   };
   liveRound=true;deadline=Date.now()+SECONDS*1000;
   function timer(){
@@ -965,9 +977,42 @@ function scoreBody(){
     }).join('')}</ul>`;
     drawAll($('review'));
   }
-  if (!practice) { $('demoCount').textContent='Completed games on this browser'; return; }
+  if (!practice) {
+    $('demoCount').textContent='Completed games on this browser only';
+    $('resetResults').hidden=totals.length===0;
+    return;
+  }
   $('demoCount').textContent=`${board.guests.length} simulated ${board.guests.length===1?'guest':'guests'} · This browser only`;
   $('clear').textContent=board.guests.length?'Clear guests':'Restore guests';
+}
+function confirmResetResults(){
+  const kind=practice?'practice':'birthday';
+  popup('Clear '+kind+' results?',`<p class="copy">This removes every saved ${kind} result from this browser.${practice?' The sample guest scores will be restored.':''} This cannot be undone.</p>
+    <div class="actions"><button class="secondary" id="cancelReset">Cancel</button><button class="primary" id="confirmReset">Clear results</button></div>`);
+  $('cancelReset').onclick=()=>modal.close();
+  $('confirmReset').onclick=()=>{
+    try {
+      if (practice) {
+        localStorage.removeItem(storageKey);
+      } else {
+        // Gather keys first; deleting while enumerating storage can skip entries.
+        const keys=[];
+        for (let i=0; i<localStorage.length; i++) {
+          const key=localStorage.key(i);
+          if (key?.startsWith(birthdayPrefix)) keys.push(key);
+        }
+        for (const key of keys) localStorage.removeItem(key);
+      }
+    } catch {
+      board=loadScores();
+      scores();
+      toast('Could not clear all saved results. Check browser storage permissions.');
+      return;
+    }
+    board={guests:practice?initials.slice():[],mine:null};
+    scores();
+    toast(practice?'Practice results reset.':'Local birthday results cleared.');
+  };
 }
 function scores(){
   const mine=!!board.mine;
@@ -980,6 +1025,7 @@ function scores(){
     <div id="review" hidden></div>
     <div class="charta" ${practice?'':'hidden'}><button id="add" class="mini">+ Add demo guest</button><button class="link" id="clear">Clear guests</button></div>
     <p class="micro" style="margin-top:9px" id="demoCount"></p>
+    <button class="link" id="resetResults" type="button">${practice?'Reset practice results':'Clear local results'}</button>
     <div class="actions">${mine?'<button class="secondary" id="copy">Copy score</button>':''}<button class="primary" id="again">${practice?(mine?'Replay demo':'Play demo'):'Start a new game'}</button></div>
     ${mine&&practice?'<p class="micro" style="margin-top:16px">Replaying replaces your practice score.</p>':''}
   </section>
@@ -994,6 +1040,7 @@ function scores(){
     $('tabplot').onclick=()=>tab(false);$('tabreview').onclick=()=>tab(true);$('copy').onclick=share;
   }
   $('again').onclick=begin;$('back').onclick=home;
+  $('resetResults').onclick=confirmResetResults;
   $('add').onclick=()=>{
     board.guests.push(simulatedRun());persist();scoreBody();tone([523,659]);
   };
