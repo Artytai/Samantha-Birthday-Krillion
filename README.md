@@ -1,6 +1,6 @@
 # Samantha’s Krillion
 
-Open [index.html](index.html) in a browser and choose **Play** for nine rounds about Samantha. **Try a practice round** opens a separate three-round demo. Completed birthday games on the same browser populate the party score curve.
+Open [index.html](index.html) in a browser and choose **Play** for nine rounds about Samantha. **Try a practice round** opens a separate three-round demo. Completed birthday games on the same browser populate the score curve until a shared leaderboard is configured.
 
 ## Party flow
 
@@ -32,9 +32,21 @@ For each prompt, record its wording, qualifying rule and time period. For each a
 
 ## Score curve and hosting
 
-The birthday scoreboard starts empty. It counts each completed game as one entry in this browser's local storage. Results are not shared with other devices. In Party scores, choose **Clear local results** and confirm to delete every birthday result from that browser, including test runs. In practice mode, **Reset practice results** removes the practice score and restores the sample guest scores. Neither action affects the other mode. The separate practice scoreboard starts with 24 simulated runs. It stores only practice tier numbers in this browser. Replaying replaces your score. The histogram counts finishes in 15 equal score ranges. After three finishes, a smooth line adds one bell-shaped contribution per score, with bandwidth equal to one twelfth of the maximum. Peaks can move or split. Rank is one plus the number strictly higher. Only strictly lower scores count as outscored.
+The birthday scoreboard starts empty. It counts each completed game as one entry in this browser's local storage. Results are not shared with other devices. In Party scores, the **Clear local results** button is always visible. Confirm to delete every birthday result from that browser, including test runs. In practice mode, **Reset practice results** removes the practice score and restores the sample guest scores. Neither action affects the other mode. The separate practice scoreboard starts with 24 simulated runs. It stores only practice tier numbers in this browser. Replaying replaces your score. The histogram counts finishes in 15 equal score ranges. After three finishes, a smooth line adds one bell-shaped contribution per score, with bandwidth equal to one twelfth of the maximum. Peaks can move or split. Rank is one plus the number strictly higher. Only strictly lower scores count as outscored.
 
-The current standalone game includes the answer key in its HTML. For a hosted multi-device version, serve the interface from [GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages). Pages serves static files. Use a separate shared service for live scores. Keep real answers and stories outside the published client. The service should freeze one question set per room, issue an anonymous player ID, check guesses and deadlines, and count each completed player once. Broadcast updated totals to the projector and phones on every finish. Reload the latest totals on reconnect. Never mix practice results into the party.
+## Shared leaderboard with Google Sheets
+
+The current standalone game includes the answer key in its HTML. GitHub Pages hosts static files, so shared storage is provided by a small Google Apps Script web app. This uses an existing Google account and guests do not need accounts or apps.
+
+1. Make a blank Google Sheet for the party. Keep its sharing private.
+2. Open Extensions → Apps Script. Replace the default script with [leaderboard.gs](leaderboard.gs).
+3. Select the `setupLeaderboard` function and click Run. Authorize the script to access the score spreadsheet. The script creates a Birthday Scores tab.
+4. Select Deploy → New deployment → Web app. Choose **Execute as Me** and **Who has access: Anyone** (including guests who aren't signed in). Deploy and copy the web app URL ending in `/exec`.
+5. Set `sharedLeaderboardURL` in `index.html` to that URL, then redeploy GitHub Pages.
+
+After completing the birthday game, guests enter a nickname and click Post score. The leaderboard and curve refresh every 10 seconds. The spreadsheet receives only an anonymous run ID, nickname, total score and timestamp. Practice results never post. Repeated posts of the same run ID cannot add duplicates. Delete test rows from the Birthday Scores tab as the host, leaving the header in row 1. Local score reset is separate.
+
+The web app exposes submitted nicknames and scores to anyone with its URL. The browser calculates the score, so this is suitable for a casual party and does not prevent someone from fabricating scores. No credentials or answer key should be added to the score sheet. A more restrictive competition would need server-side answer validation.
 
 Before launch, test two phones and a projector. Check a tie, timeout, double submission, refresh, reconnect and the last reveal. Confirm that a second device's finish moves the chart on the first without changing any answer points.
 
