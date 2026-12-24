@@ -521,27 +521,106 @@ window.addEventListener('resize',landscape);
 motion.addEventListener('change',landscape);
 landscape();
 
-// Party content stays empty until the host supplies it. The demo reads only PRACTICE.
-const TOPICS=[
-  ['games','Games she plays most','Game titles she plays regularly'],
-  ['apps','Most-used apps','Any app in the chosen screen time window'],
-  ['movies','Favorite movies','Individual films'],
-  ['shows','Favorite shows','Series titles'],
-  ['music','Music artists','Artists or groups she listens to'],
-  ['boba','Bubble tea brands','Shops or chains she orders from'],
-  ['jobs','Jobs she’s worked','Roles or workplaces, with the same rule for everyone'],
-  ['clothes','Clothing brands','Brands she likes to wear'],
-  ['food','Favorite foods','Dishes or snacks'],
-  ['travel','Places she’s visited','One consistent level, such as cities'],
-  ['social','Social media','Social platforms she uses most']
-].map(([id,title,scope])=>({id,title,scope,prompt:null,answers:[]}));
+// Birthday answers are grouped by the five host-assigned scoring tiers.
+const birthdayEntries = [
+  {
+    title: "Places", prompt: "Name a place Samantha has visited.", icon: "shell",
+    groups: [
+      ["Hong Kong|HK","Los Angeles|LA","Japan","Hawaii"],
+      ["Rhode Island|RI","Italy","New York|NY","Boston"],
+      ["Chicago","San Francisco|SF","Las Vegas|Vegas"],
+      ["Switzerland","Connecticut|CT"],
+      ["Iceland"]
+    ]
+  },
+  {
+    title: "Games", prompt: "Name a game Samantha plays.", icon: "gift",
+    groups: [
+      ["Clash Royale","Krillion","Brawl Stars"],
+      ["Block Blast","Crossy Road","Wordle"],
+      ["Cooking Fever","Geometry Dash","Pokémon TCG|Pokémon Trading Card Game"],
+      ["Roblox","Papa’s Pizzeria"],
+      ["Candy Crush|Candy Crush Saga"]
+    ]
+  },
+  {
+    title: "Screen time", prompt: "Name an app Samantha spends time on.", icon: "book",
+    groups: [
+      ["Instagram|IG|Insta","Messages|iMessage","Snapchat|Snap"],
+      ["Phone","TikTok","Canvas"],
+      ["Discord","Bible|Bible app","Pinterest|Pintrest"],
+      ["WhatsApp","Netflix","BeReal"],
+      ["Depop"]
+    ]
+  },
+  {
+    title: "Music artists", prompt: "Name a music artist Samantha listens to.", icon: "gem",
+    groups: [
+      ["Tate McRae","Taylor Swift","John Summit","The Chainsmokers|Chainsmokers","Gracie Abrams|Gracie Abrhams"],
+      ["Calvin Harris","keshi","yung kai","NIKI","Justin Bieber|Justin Beiber","Ariana Grande"],
+      ["bixby","Lauv","CORTIS","NewJeans","Lorde","Bruno Mars"],
+      ["Don Toliver","Olivia Rodrigo","Bad Bunny","The Kid LAROI|Kid LAROI"],
+      ["Chris Tomlin"]
+    ]
+  },
+  {
+    title: "Boba & matcha", prompt: "Name a boba shop or matcha café Samantha drinks at.", icon: "cup",
+    groups: [
+      ["Hinar","HEYTEA","OMOMO","Starbucks"],
+      ["3CAT|3 Cat","Labora"],
+      ["Easy Does It","Daboba","Meet Fresh"],
+      ["MYM","Teabydo","Sunright|Sunright Tea Studio","Dayung|DaYung’s","Sweet Vibe"],
+      ["Bugcat Capoo"]
+    ]
+  },
+  {
+    title: "Jobs", prompt: "Name a job Samantha has worked or a place she has worked.", icon: "gift",
+    groups: [
+      ["Lifeguard|Lifeguarding","Dog sitting|Dog sitter|Dogsitting"],
+      ["Vet hospital|Vet hospoutal|Veterinary hospital|Animal hospital"],
+      ["Camp counselor|Camp counsellor"],
+      ["3CAT|3 Cat"],
+      ["Special needs kids supporter|Supporting kids with special needs|Support for children with special needs|Special needs support worker"]
+    ]
+  },
+  {
+    title: "Clothing", prompt: "Name a clothing brand or shop Samantha likes.", icon: "crown",
+    groups: [
+      ["Brandy Melville","Garage","PacSun"],
+      ["Aritzia","Hollister","Abercrombie & Fitch|Abercrombie|A&F"],
+      ["Edikted","Depop"],
+      ["White Fox|White Fox Boutique","Subdued"],
+      ["Princess Polly"]
+    ]
+  },
+  {
+    title: "Food", prompt: "Name a food or restaurant Samantha loves.", icon: "cake",
+    groups: [
+      ["Mac and cheese|Macaroni and cheese|Mac n cheese","Chick-fil-A","In-N-Out|In N Out Burger"],
+      ["CAVA","Vodka pasta|Pasta alla vodka","Pasta","Grilled cheese"],
+      ["Fish and chips","The Habit|Habit|Habit Burger|The Habit Burger Grill","Raising Cane’s|Canes","Panera|Panera Bread"],
+      ["Shake Shack","Burger Lounge","The Melt","Ramen"],
+      ["The Taco Stand|Taco Stand"]
+    ]
+  },
+  {
+    title: "Concerts", prompt: "Name an artist Samantha has seen in concert.", icon: "fish",
+    groups: [
+      ["John Summit","Bruno Mars"],
+      ["Taylor Swift","yung kai"],
+      ["bixby"],
+      ["NIKI"],
+      ["Lyn Lapid"]
+    ]
+  }
+];
 const TIERS=[
   {name:'Miss',points:0,icon:'miss',color:'#ffa79e',note:'Time ran out or the answer wasn’t on the list.'},
-  {name:'On repeat',points:10,icon:'common',color:'#94e1ff',note:'She brings this up all the time.'},
+  {name:'Plankton',points:10,icon:'common',color:'#94e1ff',note:'She brings this up all the time.'},
   {name:'Too clever',points:15,icon:'trick',color:'#ffabbe',note:'The “secret” everyone thinks of.'},
-  {name:'Group chat',points:30,icon:'fish',color:'#70ffcf',note:'Most friends would recognize it.'},
+  {name:'Schooler',points:30,icon:'fish',color:'#70ffcf',note:'Most friends would recognize it.'},
   {name:'Rare',points:60,icon:'shell',color:'#ff9bc3',note:'It comes up once in a while.'},
-  {name:'Deep cut',points:85,icon:'gem',color:'#d8acff',note:'Only a few friends remember this one.'},
+  {name:'Deep Cut',points:85,icon:'gem',color:'#d8acff',note:'Only a few friends remember this one.'},
   {name:'One in a Krillion',points:100,icon:'crown',color:'#ffdf51',note:'The perfect “how did you remember that?” answer.'}
 ];
 // These are invented practice menus. None of these choices describe Samantha.
@@ -571,7 +650,19 @@ const PRACTICE=[
     ['Disco ball','disco balls','mirror ball']
   ]}
 ];
-const MAX=PRACTICE.length*100;
+const practice = new URLSearchParams(location.search).has('practice');
+const birthdayTierIds = [1, 3, 4, 5, 6];
+const birthdayRounds = birthdayEntries.map(({title, prompt, icon, groups}) => ({
+  title, prompt, icon,
+  choices: groups.flat().map(entry => entry.split('|')),
+  tiers: groups.flatMap((entries, group) => entries.map(() => birthdayTierIds[group]))
+}));
+const rounds = practice ? PRACTICE : birthdayRounds;
+const MAX = rounds.length * 100;
+function tierFor(roundIndex, choice) {
+  if (!choice) return 0;
+  return practice ? choice : rounds[roundIndex].tiers[choice - 1];
+}
 const SECONDS=25;
 const normalize=s=>s.normalize('NFKD').toLowerCase().replace(/\p{M}+/gu,'').replace(/&/g,'and').replace(/[^\p{L}\p{N}]/gu,'');
 function near(a,b){
@@ -584,17 +675,17 @@ function near(a,b){
 }
 function lookup(round,text) {
   const value=normalize(text), suggestions=new Set();
-  if(!value)return {tier:0};
+  if(!value)return {choice:0};
   for(const [idx,group] of round.choices.entries()){
     for(const alias of group) {
       const candidate=normalize(alias);
-      if(value===candidate)return {tier:idx+1};
+      if(value===candidate)return {choice:idx+1};
       if(near(value,candidate))suggestions.add(group[0]);
     }
   }
-  return suggestions.size===1?{suggest:[...suggestions][0]}:{tier:0};
+  return suggestions.size===1?{suggest:[...suggestions][0]}:{choice:0};
 }
-const total=run=>run.reduce((s,t)=>s+TIERS[t].points,0);
+const total=run=>run.reduce((sum,choice,i)=>sum+TIERS[tierFor(i,choice)].points,0);
 const initials=[
   [1,3,1],[5,4,4],[1,0,1],[4,1,4],[4,5,2],[1,3,4],[3,3,4],[2,5,4],
   [6,3,1],[4,4,4],[5,1,3],[4,6,3],[6,4,5],[3,5,2],[6,4,1],[5,3,6],
@@ -602,13 +693,29 @@ const initials=[
 ];
 const simulatedRun=()=>PRACTICE.map(()=>[0,1,1,1,2,3,3,3,4,4,4,5,5,6][Math.floor(Math.random()*14)]);
 const storageKey='samantha-birthday.preview.v1';
-const validRun=run=>Array.isArray(run)&&run.length===PRACTICE.length&&run.every(t=>Number.isInteger(t)&&t>=0&&t<TIERS.length);
+const birthdayPrefix = 'samantha-birthday.party.1.';
+const validRun = run => Array.isArray(run) && run.length === rounds.length &&
+  run.every((choice, i) => Number.isInteger(choice) && choice >= 0 && choice <= rounds[i].choices.length);
+function readBirthdayBoard() {
+  const entries = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const key = localStorage.key(i);
+    if (!key?.startsWith(birthdayPrefix)) continue;
+    try {
+      const entry = JSON.parse(localStorage.getItem(key));
+      if (validRun(entry.run)) entries.push([key, entry.run]);
+    } catch {}
+  }
+  entries.sort(([a], [b]) => a.localeCompare(b));
+  return {mine: entries.pop()?.[1] || null, guests: entries.map(entry => entry[1])};
+}
 function loadScores() {
   try {
+    if (!practice) return readBirthdayBoard();
     const saved=JSON.parse(localStorage.getItem(storageKey));
     if(saved&&Array.isArray(saved.guests)&&saved.guests.every(validRun)&&(!saved.mine||validRun(saved.mine)))return saved;
   } catch{}
-  return {guests:initials.slice(),mine:null};
+  return {guests:practice ? initials.slice() : [],mine:null};
 }
 let board=loadScores();
 function persist() {
@@ -631,6 +738,16 @@ function distribution(totals,max) {
   return {bins,curve};
 }
 // No player-entered text is ever inserted into HTML or stored in the scoreboard.
+function saveFinish(answers) {
+  if (practice) { board.mine = answers.slice(); persist(); return; }
+  if (board.mine) board.guests.push(board.mine);
+  board.mine = answers.slice();
+  try {
+    const key = birthdayPrefix + Date.now() + '.' + crypto.randomUUID();
+    localStorage.setItem(key, JSON.stringify({run: board.mine}));
+    board = readBirthdayBoard();
+  } catch { toast('Score kept for this visit.'); }
+}
 let stage='home', run=[], tick, deadline, liveRound=false, showReview=false;
 let audioOn=false, audioContext, toastTimer;
 const main=$('main'), modal=$('dialog');
@@ -685,24 +802,24 @@ modal.onclick=e=>{
 };
 function help(){
   popup('How to play',`<p class="copy">You have <b>25 seconds</b> to type one answer per round. A correct answer earns more if fewer friends would know it.</p>
-    <p class="copy" style="margin-top:12px">This demo uses three pretend party menus. Open a menu for ideas. The real round will use the host’s rankings, fixed before anyone plays.</p>
-    <ul class="list">${[...TIERS].reverse().map(t=>`<li>${art(t.icon)}<div><span style="color:${t.color}">${t.name}</span><small>${t.note}</small></div><span class="num">${t.points}</span></li>`).join('')}</ul>
+    <p class="copy" style="margin-top:12px">${practice?'Open a practice menu for ideas.':'Everyone plays the same nine rounds. Samantha’s rankings are fixed before play.'}</p>
+    <ul class="list">${TIERS.filter((t,i)=>practice || i!==2).reverse().map(t=>`<li>${art(t.icon)}<div><span style="color:${t.color}">${t.name}</span><small>${t.note}</small></div><span class="num">${t.points}</span></li>`).join('')}</ul>
     <p class="copy">The graph updates as players finish. A tie gives both players the same rank.</p>
     <button class="primary" id="got" style="margin-top:18px">Got it</button>`);
   $('got').onclick=()=>modal.close();
 }
 $('help').onclick=help;
 function topics(){
-  popup('Birthday topics',`<p class="copy">One planned round per topic. Samantha’s questions, answers and rankings are still open.</p>
-    <ol class="list">${TOPICS.map((topic,i)=>`<li><span class="num" style="margin:0">${String(i+1).padStart(2,'0')}</span><div>${topic.title}<small>${topic.scope}</small></div></li>`).join('')}</ol>
-    <p class="micro">11 rounds · 1,100 possible points</p>
+  popup('Birthday topics',`<p class="copy">One guess per topic. Name the least obvious answer you remember.</p>
+    <ol class="list">${birthdayRounds.map((topic,i)=>`<li><span class="num" style="margin:0">${String(i+1).padStart(2,'0')}</span><div>${topic.title}<small>${topic.prompt}</small></div></li>`).join('')}</ol>
+    <p class="micro">9 rounds · 900 possible points</p>
     <button class="primary" id="got" style="margin-top:18px">Back to the party</button>`);
   $('got').onclick=()=>modal.close();
 }
 $('brand').onclick=()=>{
   if(stage==='home')return topics();
   if(stage==='round'||stage==='reveal'){
-    popup('Leave practice?',`<p class="copy">This run won’t count toward the score curve. The clock keeps running while you decide.</p><div class="actions"><button class="secondary" id="leave">Leave</button><button class="primary" id="stay">Keep playing</button></div>`);
+    popup('Leave this game?',`<p class="copy">${run.length===rounds.length?'Your final score is saved.':'Leaving now ends this run. The timer keeps going while you decide.'}</p><div class="actions"><button class="secondary" id="leave">Leave</button><button class="primary" id="stay">Keep playing</button></div>`);
     $('leave').onclick=home;$('stay').onclick=()=>modal.close();
   }else home();
 };
@@ -711,23 +828,24 @@ function home(){
     <div class="hero"><canvas id="jelly" aria-hidden="true"></canvas></div>
     <h1 aria-label="Samantha’s Krillion">${letters("Samantha's",'warm')}${letters("KRILLION",'ice')}</h1>
     <p class="tag">How well do you know Samantha?</p>
-    <p class="sub">3 practice rounds · 25 seconds each</p>
+    <p class="sub">${rounds.length} ${practice?'practice':'birthday'} rounds · 25 seconds each</p>
     <div class="buttons">
-      <button id="play" class="primary" aria-label="Play demo">${art('play')}${letters('PLAY DEMO','dark')}</button>
+      <button id="play" class="primary" aria-label="${practice?'Play demo':'Play birthday game'}">${art('play')}${letters(practice?'PLAY DEMO':'PLAY','dark')}</button>
       <button id="scores" class="secondary" aria-label="Party scores">${art('trophy')}${letters('PARTY SCORES','light')}</button>
     </div>
-    <button id="topics" class="link">${art('book')} View 11 party topics</button>
+    <button id="topics" class="link">${art('book')} View birthday topics</button>
+    <a class="link" href="${practice?location.pathname:'?practice'}">${practice?'Back to birthday game':'Try a practice round'}</a>
   </section>`);
   $('play').onclick=begin;$('topics').onclick=topics;
   $('scores').onclick=()=>scores();
 }
 function begin(){run=[];tone([392,523]);round()}
 function progress(i,done){
-  return `<div class="topline"><span class="label">Practice ${i+1} / ${PRACTICE.length}</span><span class="num">${total(run)} pts</span></div>
-    <div class="progress" aria-hidden="true">${PRACTICE.map((_,j)=>`<i class="${j<i||(i===j&&done)?'done':j===i?'current':''}"></i>`).join('')}</div>`;
+  return `<div class="topline"><span class="label">${practice?'Practice':'Round'} ${i+1} / ${rounds.length}</span><span class="num">${total(run)} pts</span></div>
+    <div class="progress" aria-hidden="true">${rounds.map((_,j)=>`<i class="${j<i||(i===j&&done)?'done':j===i?'current':''}"></i>`).join('')}</div>`;
 }
 function round(){
-  const i=run.length, r=PRACTICE[i];
+  const i=run.length, r=rounds[i];
   view('round',`<section class="panel">
     ${progress(i,false)}
     <div class="roundpic">${art(r.icon)}<div id="clock" class="clock" role="timer" aria-label="Seconds left"><span id="seconds">25</span></div></div>
@@ -737,11 +855,11 @@ function round(){
       <p id="suggest" role="status" hidden></p>
       <button class="primary" id="lock" disabled>Lock in</button>
     </form>
-    <details id="menu"><summary>Practice menu</summary>
+    ${practice ? `<details id="menu"><summary>Practice menu</summary>
       <div class="options">${r.choices.map(g=>g[0]).sort().map(name=>`<button>${name}</button>`).join('')}</div>
       <p class="micro">Only these demo choices and their aliases count.</p>
     </details>
-    <p class="sub">Practice only · No facts about Samantha</p>
+    <p class="sub">Practice only · No facts about Samantha</p>` : ''}
   </section><button class="link pass" id="skip">Skip round</button>`);
   const input=$('answer'),btn=$('lock');
   function edited(){
@@ -761,7 +879,7 @@ function round(){
       $('suggest').textContent=`Did you mean “${found.suggest}”? Confirm or edit. The clock is running.`;
       $('suggest').hidden=false;input.value=found.suggest;btn.textContent='Confirm answer';return;
     }
-    resolve(found.tier,found.tier?r.choices[found.tier-1][0]:'Off the menu');
+    resolve(found.choice,found.choice?r.choices[found.choice-1][0]:'No match');
   };
   liveRound=true;deadline=Date.now()+SECONDS*1000;
   function timer(){
@@ -774,14 +892,14 @@ function round(){
   }
   tick=setInterval(timer,90);timer();input.focus({preventScroll:true});
 }
-function resolve(tier,answer){
+function resolve(choice,answer){
   if(!liveRound)return;
-  const i=run.length;run.push(tier);
-  const t=TIERS[tier],last=run.length===PRACTICE.length;
-  if(last){board.mine=run.slice();persist()}
-  const matches=board.guests.filter(g=>g[i]===tier).length;
-  const comment= !tier ? 'No points this time. Only answers from the practice menu count.' :
-    board.guests.length ? (matches===0?'You’re the only one who picked this in the demo.':`${matches} of ${board.guests.length} demo guests picked this too.`) : 'You’re the first player here.';
+  const i=run.length, tier=tierFor(i,choice);run.push(choice);
+  const t=TIERS[tier],last=run.length===rounds.length;
+  if(last)saveFinish(run);
+  const matches=board.guests.filter(g=>g[i]===choice).length;
+  const comment= !tier ? 'No points this round.' :
+    board.guests.length ? (matches===0?'No other recorded player chose this.':`${matches} of ${board.guests.length} other ${practice?'demo guests':'players on this device'} picked this too.`) : 'You’re the first player here.';
   view('reveal',`<section class="panel reveal" style="--color:${t.color}">
     ${progress(i,true)}
     ${art(t.icon,'badge')}
@@ -797,7 +915,7 @@ function resolve(tier,answer){
 }
 
 function graph(totals,mine) {
-  if(!totals.length)return '<p class="copy" style="padding:28px 10px">No scores yet. Finish the demo or add a guest.</p>';
+  if(!totals.length)return '<p class="copy" style="padding:28px 10px">No scores yet. Finish a game to add the first score.</p>';
   const {bins,curve}=distribution(totals,MAX);
   const peak=Math.max(...curve),tall=Math.max(...bins);
   const X=v=>20+400*v/MAX;
@@ -821,7 +939,7 @@ function graph(totals,mine) {
   </svg>${totals.length>=3?'<div class="micro">Players by score <span>Smoothed curve</span></div>':'<div class="micro">The curve appears after 3 finishes.</div>'}`;
 }
 function share() {
-  const data=`Samantha’s Krillion · Practice\n${total(board.mine)}/${MAX} points\n${board.mine.map(t=>['⬛','🟦','🟥','🟩','🩷','🟪','🟨'][t]).join(' ')}`;
+  const data=`Samantha’s Krillion · ${practice?'Practice':'Birthday'}\n${total(board.mine)}/${MAX} points\n${board.mine.map((choice,i)=>['⬛','🟦','🟥','🟩','🩷','🟪','🟨'][tierFor(i,choice)]).join(' ')}`;
   const fallback=()=>{popup('Your score','<p class="copy">Select the text to copy it.</p><pre style="white-space:pre-wrap;user-select:all" id="shareText"></pre>');$('shareText').textContent=data};
   if(!navigator.clipboard)return fallback();
   navigator.clipboard.writeText(data).then(()=>toast('Score copied without answers.')).catch(fallback);
@@ -840,28 +958,30 @@ function scoreBody(){
   $('status').innerHTML=`<div class="stats">${stats}</div><p id="compare">${compare}</p>`;
   $('plot').innerHTML=graph(totals,mine);
   if(mine!==null){
-    $('review').innerHTML=`<ul class="list summarylist">${board.mine.map((t,i)=>{
-      const count=board.guests.filter(g=>g[i]===t).length;
-      return `<li>${art(TIERS[t].icon)}<div>${t?PRACTICE[i].choices[t-1][0]:'No match'}<small><span style="color:${TIERS[t].color}">${TIERS[t].name}</span>${t?' · '+count+' others picked this':''}</small></div><span class="num">+${TIERS[t].points}</span></li>`;
+    $('review').innerHTML=`<ul class="list summarylist">${board.mine.map((choice,i)=>{
+      const t=tierFor(i,choice);
+      const count=board.guests.filter(g=>g[i]===choice).length;
+      return `<li>${art(TIERS[t].icon)}<div>${t?rounds[i].choices[choice-1][0]:'No match'}<small><span style="color:${TIERS[t].color}">${TIERS[t].name}</span>${t?' · '+count+' others picked this':''}</small></div><span class="num">+${TIERS[t].points}</span></li>`;
     }).join('')}</ul>`;
     drawAll($('review'));
   }
+  if (!practice) { $('demoCount').textContent='Completed games on this browser'; return; }
   $('demoCount').textContent=`${board.guests.length} simulated ${board.guests.length===1?'guest':'guests'} · This browser only`;
   $('clear').textContent=board.guests.length?'Clear guests':'Restore guests';
 }
 function scores(){
   const mine=!!board.mine;
   view('scores',`<section class="panel scores">
-    <div class="label">Practice · 3 rounds</div>
+    <div class="label">${practice?'Practice':'Birthday'} · ${rounds.length} rounds</div>
     <h2>Party scores</h2>
     <div id="status" aria-live="polite"></div>
     ${mine?'<div class="tabs"><button id="tabplot" aria-pressed="true">Score curve</button><button id="tabreview" aria-pressed="false">My answers</button></div>':''}
     <div id="plot" class="chart"></div>
     <div id="review" hidden></div>
-    <div class="charta"><button id="add" class="mini">+ Add demo guest</button><button class="link" id="clear">Clear guests</button></div>
+    <div class="charta" ${practice?'':'hidden'}><button id="add" class="mini">+ Add demo guest</button><button class="link" id="clear">Clear guests</button></div>
     <p class="micro" style="margin-top:9px" id="demoCount"></p>
-    <div class="actions">${mine?'<button class="secondary" id="copy">Copy score</button>':''}<button class="primary" id="again">${mine?'Replay demo':'Play demo'}</button></div>
-    ${mine?'<p class="micro" style="margin-top:16px">Replaying replaces your practice score.</p>':''}
+    <div class="actions">${mine?'<button class="secondary" id="copy">Copy score</button>':''}<button class="primary" id="again">${practice?(mine?'Replay demo':'Play demo'):'Start a new game'}</button></div>
+    ${mine&&practice?'<p class="micro" style="margin-top:16px">Replaying replaces your practice score.</p>':''}
   </section>
   <button class="link" id="back" style="margin-top:12px">Back home</button>`);
   scoreBody();
@@ -882,7 +1002,7 @@ function scores(){
   };
 }
 window.addEventListener('storage',e=>{
-  if(e.key!==storageKey)return;
+  if (e.key && (practice ? e.key!==storageKey : !e.key.startsWith(birthdayPrefix))) return;
   const hadScore=!!board.mine;
   board=loadScores();
   if(stage==='scores'){
