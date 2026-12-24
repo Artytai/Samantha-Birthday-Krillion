@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#032757">
 <meta name="robots" content="noindex">
 <title>Samantha’s Krillion · Birthday edition</title>
@@ -149,12 +149,23 @@ summary {color:#c4eaff; font:700 15px var(--mono); cursor:pointer; padding:8px 0
 .summarylist li>div {overflow-wrap:anywhere; min-width:0}
 .toast {pointer-events:none; position:fixed; z-index:5; bottom:30px; padding:12px 22px; border-radius:8px; background:var(--mint); color:var(--ink); font-weight:800; left:50%; transform:translateX(-50%); box-shadow:0 3px #061737; text-align:center}
 @media (max-width:600px) {
-  header {top:max(14px,env(safe-area-inset-top)); left:14px; right:14px}
+  header {top:max(14px,env(safe-area-inset-top)); left:max(14px,env(safe-area-inset-left)); right:max(14px,env(safe-area-inset-right))}
   #brand {font-size:12px; gap:7px; letter-spacing:.6px}
   #brand canvas {width:34px}
   .tools {gap:8px}
-  .icon {width:41px; height:41px}
-  main {padding:82px 12px 34px}
+  .icon {width:44px; height:44px}
+  main {padding:calc(max(14px,env(safe-area-inset-top)) + 62px) max(12px,env(safe-area-inset-right)) max(34px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+  body[data-view="scores"] main {justify-content:flex-start}
+  .panel {min-width:0}
+  .stats>div {min-width:0}
+  .stat {overflow-wrap:anywhere}
+  .list li {gap:9px}
+  .list li>div {min-width:0;overflow-wrap:anywhere}
+  .tabs button, .options button {min-height:44px}
+  #postScore {display:grid;grid-template-columns:minmax(0,1fr) auto}
+  #postScore #nickname {width:100%!important;font-size:16px;min-height:44px}
+  #postScore #submitScore {width:auto!important;min-height:44px}
+  .toast {width:max-content;max-width:calc(100% - 24px);bottom:max(24px,env(safe-area-inset-bottom))}
   .panel,dialog {padding:22px 18px}
   h1 {width:97%}
   .home .buttons {width:min(82%,320px)}
@@ -175,9 +186,39 @@ summary {color:#c4eaff; font:700 15px var(--mono); cursor:pointer; padding:8px 0
   .home .primary,.home .secondary {min-height:50px}
   .home .link {margin-top:8px}
   .tag {margin-top:14px}
-  header {top:10px}
-  body[data-view="home"] main {padding-top:65px; padding-bottom:15px}
+  header {top:max(10px,env(safe-area-inset-top))}
+  body[data-view="home"] main {padding-top:calc(max(10px,env(safe-area-inset-top)) + 55px); padding-bottom:max(15px,env(safe-area-inset-bottom))}
 }
+/* Keep the timed prompt and the two answer controls together on phones. */
+@media (max-width:600px), (max-height:500px) and (orientation:landscape) {
+  body[data-view="round"] main {
+    min-height:var(--visible-height,100svh);
+    justify-content:flex-start;
+    padding:calc(max(12px,env(safe-area-inset-top)) + 60px) max(12px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));
+  }
+  body[data-view="round"] .panel {padding:16px}
+  .roundpic {margin:16px 0 12px;gap:16px}
+  .roundpic canvas {width:66px}
+  .clock {width:60px;height:60px;flex:none}
+  .clock span {font-size:24px}
+  #prompt {font-size:clamp(21px,5vw,27px)}
+  #guess {display:grid;grid-template-columns:minmax(0,1fr) minmax(96px,auto);gap:8px;margin:16px 0 0;align-items:stretch}
+  #answer {grid-column:1;grid-row:1;margin:0;min-width:0;min-height:52px;font-size:16px;padding:10px 8px}
+  #lock {grid-column:2;grid-row:1;min-width:96px;max-width:124px;width:100%;min-height:52px;font-size:15px;padding:8px 5px}
+  #suggest {grid-column:1/-1;grid-row:2;font-size:14px;margin:2px 0 0}
+  #skip {margin-top:6px}
+  .compact-round[data-view="round"] header {display:none}
+  .compact-round[data-view="round"] main {padding-top:max(8px,env(safe-area-inset-top))}
+  .compact-round[data-view="round"] .panel {padding:10px 13px}
+  .compact-round[data-view="round"] .progress {margin-top:7px}
+  .compact-round[data-view="round"] .roundpic {margin:6px 0;gap:10px}
+  .compact-round[data-view="round"] .roundpic canvas {width:42px}
+  .compact-round[data-view="round"] .clock {width:46px;height:46px}
+  .compact-round[data-view="round"] .clock span {font-size:20px}
+  .compact-round[data-view="round"] #prompt {font-size:20px}
+  .compact-round[data-view="round"] #guess {margin-top:10px}
+}
+dialog {max-height:calc(var(--visible-height,100svh) - 24px);overflow-y:auto;overscroll-behavior:contain}
 @media (prefers-reduced-motion:reduce) {* {transition:none!important; animation:none!important}}
 </style>
 </head>
@@ -663,7 +704,7 @@ function tierFor(roundIndex, choice) {
   if (!choice) return 0;
   return practice ? choice : rounds[roundIndex].tiers[choice - 1];
 }
-const SECONDS=25;
+const SECONDS=20;
 const normalize=s=>s.normalize('NFKD').toLowerCase().replace(/\p{M}+/gu,'').replace(/&/g,'and').replace(/[^\p{L}\p{N}]/gu,'');
 function near(a,b){
   if(Math.min(a.length,b.length)<5||Math.abs(a.length-b.length)>1)return false;
@@ -815,7 +856,7 @@ modal.onclick=e=>{
   if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)modal.close();
 };
 function help(){
-  popup('How to play',`<p class="copy">You have <b>25 seconds</b> per round. Keep guessing until you get an accepted answer or the timer expires. Rarer answers earn more points.</p>
+  popup('How to play',`<p class="copy">You have <b>${SECONDS} seconds</b> per round. Keep guessing until you get an accepted answer or the timer expires. Rarer answers earn more points.</p>
     <p class="copy" style="margin-top:12px">${practice?'Open a practice menu for ideas.':'Everyone plays the same nine rounds. Samantha’s rankings are fixed before play.'}</p>
     <ul class="list">${TIERS.filter((t,i)=>practice || i!==2).reverse().map(t=>`<li>${art(t.icon)}<div><span style="color:${t.color}">${t.name}</span><small>${t.note}</small></div><span class="num">${t.points}</span></li>`).join('')}</ul>
     <p class="copy">${sharedEnabled?'The graph updates as guests post scores to the shared leaderboard.':'The graph updates when games finish in this browser.'} A tie gives both players the same rank.</p>
@@ -842,7 +883,7 @@ function home(){
     <div class="hero"><canvas id="jelly" aria-hidden="true"></canvas></div>
     <h1 aria-label="Samantha’s Krillion">${letters("Samantha's",'warm')}${letters("KRILLION",'ice')}</h1>
     <p class="tag">How well do you know Samantha?</p>
-    <p class="sub">${rounds.length} ${practice?'practice':'birthday'} rounds · 25 seconds each</p>
+    <p class="sub">${rounds.length} ${practice?'practice':'birthday'} rounds · ${SECONDS} seconds each</p>
     <div class="buttons">
       <button id="play" class="primary" aria-label="${practice?'Play demo':'Play birthday game'}">${art('play')}${letters(practice?'PLAY DEMO':'PLAY','dark')}</button>
       <button id="scores" class="secondary" aria-label="Party scores">${art('trophy')}${letters('PARTY SCORES','light')}</button>
@@ -862,7 +903,7 @@ function round(){
   const i=run.length, r=rounds[i];
   view('round',`<section class="panel">
     ${progress(i,false)}
-    <div class="roundpic">${art(r.icon)}<div id="clock" class="clock" role="timer" aria-label="Seconds left"><span id="seconds">25</span></div></div>
+    <div class="roundpic">${art(r.icon)}<div id="clock" class="clock" role="timer" aria-label="Seconds left"><span id="seconds">${SECONDS}</span></div></div>
     <h2 id="prompt">${r.prompt}</h2>
     <form id="guess">
       <input type="text" id="answer" aria-labelledby="prompt" placeholder="Type one answer…" autocomplete="off" autocapitalize="off" enterkeyhint="go" maxlength="72" spellcheck="false">
@@ -1189,6 +1230,18 @@ window.addEventListener('storage',e=>{
     if(hadScore!==!!board.mine)scores();else scoreBody();
   }
 });
+// A phone's keyboard can shrink the visual viewport without resizing the page.
+// Reflow the timed round so the timer, input and submit button stay near its top.
+function updateMobileViewport(){
+  const viewport=window.visualViewport;
+  const height=viewport?.height ?? window.innerHeight;
+  const width=viewport?.width ?? window.innerWidth;
+  document.documentElement.style.setProperty('--visible-height',Math.round(height)+'px');
+  document.body.classList.toggle('compact-round',width<=940 && height<=410);
+}
+window.visualViewport?.addEventListener('resize',updateMobileViewport);
+window.addEventListener('resize',updateMobileViewport);
+updateMobileViewport();
 home();
 </script>
 </body>
