@@ -694,6 +694,14 @@ const initials=[
 const simulatedRun=()=>PRACTICE.map(()=>[0,1,1,1,2,3,3,3,4,4,4,5,5,6][Math.floor(Math.random()*14)]);
 const storageKey='samantha-birthday.preview.v1';
 const birthdayPrefix = 'samantha-birthday.party.1.';
+// Set to the deployed Google Apps Script /exec URL to turn on the shared board.
+const sharedLeaderboardURL = '';
+const sharedEnabled = !practice && /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(sharedLeaderboardURL);
+let sharedScores = null;
+let sharedStatus = '';
+let sharedTimer;
+let pendingRefresh = false;
+let postingScore = false;
 const validRun = run => Array.isArray(run) && run.length === rounds.length &&
   run.every((choice, i) => Number.isInteger(choice) && choice >= 0 && choice <= rounds[i].choices.length);
 function readBirthdayBoard() {
@@ -707,7 +715,12 @@ function readBirthdayBoard() {
     } catch {}
   }
   entries.sort(([a], [b]) => a.localeCompare(b));
-  return {mine: entries.pop()?.[1] || null, guests: entries.map(entry => entry[1])};
+  const latest = entries.pop();
+  return {
+    mine: latest?.[1] || null,
+    mineId: latest ? latest[0].split('.').pop() : null,
+    guests: entries.map(entry => entry[1])
+  };
 }
 function loadScores() {
   try {
@@ -743,7 +756,8 @@ function saveFinish(answers) {
   if (board.mine) board.guests.push(board.mine);
   board.mine = answers.slice();
   try {
-    const key = birthdayPrefix + Date.now() + '.' + crypto.randomUUID();
+    board.mineId = crypto.randomUUID();
+    const key = birthdayPrefix + Date.now() + '.' + board.mineId;
     localStorage.setItem(key, JSON.stringify({run: board.mine}));
     board = readBirthdayBoard();
   } catch { toast('Score kept for this visit.'); }
@@ -780,7 +794,7 @@ $('help').innerHTML=art('help');
 $('sound').onclick=()=>{audioOn=!audioOn;updateSound();tone([523,659,784])};
 drawAll(document.querySelector('header'));updateSound();
 function view(next,html) {
-  clearInterval(tick);liveRound=false;
+  clearInterval(tick);clearInterval(sharedTimer);liveRound=false;
   if(modal.open)modal.close();
   stage=next;document.body.dataset.view=next;
   $('help').hidden=next==='round';
@@ -804,7 +818,7 @@ function help(){
   popup('How to play',`<p class="copy">You have <b>25 seconds</b> per round. Keep guessing until you get an accepted answer or the timer expires. Rarer answers earn more points.</p>
     <p class="copy" style="margin-top:12px">${practice?'Open a practice menu for ideas.':'Everyone plays the same nine rounds. Samantha’s rankings are fixed before play.'}</p>
     <ul class="list">${TIERS.filter((t,i)=>practice || i!==2).reverse().map(t=>`<li>${art(t.icon)}<div><span style="color:${t.color}">${t.name}</span><small>${t.note}</small></div><span class="num">${t.points}</span></li>`).join('')}</ul>
-    <p class="copy">The graph updates when games finish in this browser. A tie gives both players the same rank.</p>
+    <p class="copy">${sharedEnabled?'The graph updates as guests post scores to the shared leaderboard.':'The graph updates when games finish in this browser.'} A tie gives both players the same rank.</p>
     <button class="primary" id="got" style="margin-top:18px">Got it</button>`);
   $('got').onclick=()=>modal.close();
 }
@@ -956,19 +970,124 @@ function share() {
   if(!navigator.clipboard)return fallback();
   navigator.clipboard.writeText(data).then(()=>toast('Score copied without answers.')).catch(fallback);
 }
+function escapeHTML(value){
+  return String(value).replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+}
+function scoreEntries(){
+  if(sharedEnabled && sharedScores!==null)return sharedScores;
+  const entries=board.guests.map((run,i)=>({id:'local-'+i,nickname:'Guest '+(i+1),score:total(run)}));
+  if(board.mine) entries.push({id:board.mineId||'mine',nickname:'Your latest game',score:total(board.mine)});
+  return entries.sort((a,b)=>b.score-a.score);
+}
+function sharedReady(){
+  return sharedEnabled && sharedScores!==null;
+}
+function isPosted(){
+  return sharedReady() && sharedScores.some(row=>row.id===board.mineId);
+}
+function renderLeaderboard(entries){
+  if(!entries.length)return '<p class="micro">No scores yet.</p>';
+  return '<ul class="list summarylist">'+entries.map((row,i)=>{
+    const rank=entries.findIndex(value=>value.score===row.score)+1;
+    const yours=board.mine && row.id===(board.mineId||'mine');
+    return `<li><span class="num" style="margin:0">#${rank}</span><div>${escapeHTML(row.nickname)}${yours?' <small>YOU</small>':''}</div><span class="num">${row.score} pts</span></li>`;
+  }).join('')+'</ul>';
+}
+function readSharedScores(){
+  // Apps Script Content Service redirects to a Google-hosted response URL.
+  // JSONP is used only for the public, read-only nickname and score list.
+  return new Promise((resolve,reject)=>{
+    const script=document.createElement('script');
+    const callback='birthdayBoard_'+crypto.randomUUID().replace(/-/g,'');
+    const url=new URL(sharedLeaderboardURL);
+    url.searchParams.set('callback',callback);
+    url.searchParams.set('_',Date.now());
+    const cleanup=()=>{clearTimeout(timer);delete window[callback];script.remove()};
+    const timer=setTimeout(()=>{cleanup();reject(new Error('Leaderboard request timed out'))},10000);
+    window[callback]=data=>{
+      cleanup();
+      if(!data?.ok||!Array.isArray(data.scores)){reject(new Error('Leaderboard unavailable'));return;}
+      const scores=data.scores.filter(row=>typeof row.id==='string' && typeof row.nickname==='string' &&
+        Number.isInteger(row.score)&&row.score>=0&&row.score<=MAX);
+      resolve(scores.sort((a,b)=>b.score-a.score));
+    };
+    script.onerror=()=>{cleanup();reject(new Error('Leaderboard unavailable'))};
+    script.src=url.href;
+    document.head.appendChild(script);
+  });
+}
+async function refreshSharedScores(){
+  if(!sharedEnabled||pendingRefresh)return;
+  pendingRefresh=true;
+  try{
+    sharedScores=await readSharedScores();
+    sharedStatus='Live leaderboard · updates every 10 seconds';
+  }catch{
+    sharedStatus=sharedScores===null?'Shared leaderboard unavailable. Showing local results.':'Could not refresh. Showing last retrieved scores.';
+  }finally{
+    pendingRefresh=false;
+    if(stage==='scores')scoreBody();
+  }
+}
+async function postSharedScore(event){
+  event.preventDefault();
+  if(!sharedEnabled||!board.mine||!board.mineId||postingScore)return;
+  if(isPosted())return;
+  const field=$('nickname');
+  const nickname=field.value.trim();
+  if(!/^[\p{L}\p{N}][\p{L}\p{N} ._'-]{0,23}$/u.test(nickname)){
+    toast('Use a nickname of 1–24 letters, numbers or simple punctuation.');
+    field.focus();return;
+  }
+  const id=board.mineId;
+  const score=total(board.mine);
+  postingScore=true;
+  scoreBody();
+  try{
+    // A simple form POST avoids a cross-origin preflight. Verify the write
+    // against the public score list because no-cors responses are opaque.
+    await fetch(sharedLeaderboardURL,{method:'POST',mode:'no-cors',
+      body:new URLSearchParams({id,nickname,score:String(score)})});
+    for(let retry=0;retry<3;retry++){
+      sharedScores=await readSharedScores();
+      if(sharedScores.some(row=>row.id===id)){
+        sharedStatus='Live leaderboard · updates every 10 seconds';
+        if(stage==='scores')toast('Score posted!');
+        return;
+      }
+      await new Promise(resolve=>setTimeout(resolve,1000));
+    }
+    throw new Error('Score not found');
+  }catch{
+    if(stage==='scores')toast('Could not confirm posting. Try again with the same nickname.');
+  }finally{
+    postingScore=false;
+    if(stage==='scores')scoreBody();
+  }
+}
 function scoreBody(){
   const mine=board.mine?total(board.mine):null;
-  const totals=board.guests.map(total);
-  if(mine!==null)totals.push(mine);
+  const entries=scoreEntries();
+  const totals=entries.map(row=>row.score);
+  const ranked=mine!==null && (!sharedReady()||isPosted());
   const info=summary(totals,mine);
   const stat=(n,label,color='')=>`<div><div class="stat ${color}">${n}</div><div class="micro">${label}</div></div>`;
   const stats=mine===null ?
     stat(info.count,'Finished')+stat(info.average,'Average')+stat(totals.length?Math.max(...totals):'–','Best','gold'):
-    stat(mine+'/'+MAX,'Your points','gold')+stat(info.average,'Average')+stat('#'+info.rank,'Of '+info.count);
-  const compare=mine===null?'':totals.length===1?'First to finish!':
+    stat(mine+'/'+MAX,'Your points','gold')+stat(info.average,'Average')+stat(ranked?'#'+info.rank:'—',ranked?'Of '+info.count:'Rank');
+  const compare=mine===null?'':!ranked?'Post your score to join the party ranking.':totals.length===1?'First to finish!':
     `Ahead of ${info.ahead} of ${totals.length-1} others${info.tied>1?' · '+(info.tied-1)+' tied with you':''}`;
   $('status').innerHTML=`<div class="stats">${stats}</div><p id="compare">${compare}</p>`;
-  $('plot').innerHTML=graph(totals,mine);
+  $('plot').innerHTML=graph(totals,ranked?mine:null);
+  if(!practice){
+    $('leaderboard').innerHTML=renderLeaderboard(entries);
+    if(sharedEnabled){
+      $('leaderboardStatus').textContent=sharedStatus||'Connecting to the shared leaderboard…';
+      $('postScore').hidden=!board.mine||!board.mineId||isPosted();
+      $('submitScore').disabled=postingScore;
+      $('submitScore').textContent=postingScore?'Posting…':'Post score';
+    }
+  }
   if(mine!==null){
     $('review').innerHTML=`<ul class="list summarylist">${board.mine.map((choice,i)=>{
       const t=tierFor(i,choice);
@@ -978,8 +1097,8 @@ function scoreBody(){
     drawAll($('review'));
   }
   if (!practice) {
-    $('demoCount').textContent='Completed games on this browser only';
-    $('resetResults').hidden=totals.length===0;
+    $('demoCount').textContent=sharedReady()?'Your local test results can be cleared below.':'Completed games on this browser only';
+    $('resetResults').hidden=false;
     return;
   }
   $('demoCount').textContent=`${board.guests.length} simulated ${board.guests.length===1?'guest':'guests'} · This browser only`;
@@ -987,7 +1106,7 @@ function scoreBody(){
 }
 function confirmResetResults(){
   const kind=practice?'practice':'birthday';
-  popup('Clear '+kind+' results?',`<p class="copy">This removes every saved ${kind} result from this browser.${practice?' The sample guest scores will be restored.':''} This cannot be undone.</p>
+  popup('Clear '+kind+' results?',`<p class="copy">This removes every saved ${kind} result from this browser.${practice?' The sample guest scores will be restored.':sharedEnabled?' Scores already posted to the shared leaderboard stay in the host’s spreadsheet.':''} This cannot be undone.</p>
     <div class="actions"><button class="secondary" id="cancelReset">Cancel</button><button class="primary" id="confirmReset">Clear results</button></div>`);
   $('cancelReset').onclick=()=>modal.close();
   $('confirmReset').onclick=()=>{
@@ -1024,8 +1143,17 @@ function scores(){
     <div id="plot" class="chart"></div>
     <div id="review" hidden></div>
     <div class="charta" ${practice?'':'hidden'}><button id="add" class="mini">+ Add demo guest</button><button class="link" id="clear">Clear guests</button></div>
+    ${!practice?`<section style="text-align:left;margin-top:22px">
+      <h3>Leaderboard</h3>
+      <p class="micro" id="leaderboardStatus">${sharedEnabled?'Connecting…':'Local results · shared leaderboard setup pending'}</p>
+      <form id="postScore" ${sharedEnabled&&mine?'':'hidden'} class="actions" style="margin:12px 0">
+        <input id="nickname" name="nickname" type="text" aria-label="Nickname" placeholder="Your nickname" maxlength="24" required style="width:55%;min-width:0;padding:9px;border-radius:8px;border:1px solid #b8d8ff;background:#071838;color:#fff">
+        <button class="primary" id="submitScore" type="submit" style="width:45%;min-height:44px;padding:10px">Post score</button>
+      </form>
+      <div id="leaderboard"></div>
+    </section>`:''}
     <p class="micro" style="margin-top:9px" id="demoCount"></p>
-    <button class="link" id="resetResults" type="button">${practice?'Reset practice results':'Clear local results'}</button>
+    <button class="secondary" id="resetResults" type="button" style="margin-top:10px">${practice?'Reset practice results':'Clear local results'}</button>
     <div class="actions">${mine?'<button class="secondary" id="copy">Copy score</button>':''}<button class="primary" id="again">${practice?(mine?'Replay demo':'Play demo'):'Start a new game'}</button></div>
     ${mine&&practice?'<p class="micro" style="margin-top:16px">Replaying replaces your practice score.</p>':''}
   </section>
@@ -1041,6 +1169,11 @@ function scores(){
   }
   $('again').onclick=begin;$('back').onclick=home;
   $('resetResults').onclick=confirmResetResults;
+  if(sharedEnabled){
+    $('postScore').onsubmit=postSharedScore;
+    refreshSharedScores();
+    sharedTimer=setInterval(refreshSharedScores,10000);
+  }
   $('add').onclick=()=>{
     board.guests.push(simulatedRun());persist();scoreBody();tone([523,659]);
   };
